@@ -1,0 +1,70 @@
+:root{--bg:#0d1a26;--panel:#16293a;--fg:#e6eef5;--acc:#ffb347;--acc2:#4dd0e1;--line:#2b4257}
+body[data-tema=festive]{--bg:#3b0f1c;--panel:#12402d;--fg:#fff3d6;--acc:#ffd54a;--acc2:#f2b8b0;--line:#9a7b1f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Georgia,serif}
+main{padding:16px;max-width:1280px;margin:auto}
+h1,h2,h3{font-family:"Courier New",monospace;margin:.4em 0}
+button,input,textarea{font:inherit;padding:.7em 1em;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+button{background:var(--acc);color:#1a1205;border:0;cursor:pointer;font-weight:700;margin:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2)}
+.kartyak{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.kartya{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kod{font:700 6rem/1 "Courier New",monospace;letter-spacing:.3em;color:var(--acc);text-align:center}
+.tabla{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;min-height:45vh;padding:16px;border-radius:10px;background:#8b6b3d33;border:2px dashed var(--line)}
+.nyom{background:#f4ecd8;color:#222;padding:12px;border-radius:3px;box-shadow:0 4px 10px #0009;transform:rotate(-1deg)}
+.nyom:nth-child(even){transform:rotate(1.2deg)}
+.nyom svg{width:100%}
+.jatekosok{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+.jatekos{display:flex;align-items:center;gap:8px;background:var(--panel);padding:6px 14px;border-radius:30px}
+.jatekos svg,.mobil h2 svg{width:44px;height:44px;vertical-align:middle}
+#sav{position:fixed;top:0;left:0;right:0;padding:16px;background:var(--acc);color:#1a1205;font:700 1.6rem "Courier New",monospace;text-align:center;z-index:9}
+#sav svg{width:52px;vertical-align:middle;margin-right:10px}
+#nyomtat{display:none}
+.mobil{max-width:480px;margin:auto}
+.mobil input,.mobil textarea{width:100%;margin:6px 0}
+.avatarok{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.avatarok button{background:var(--panel);color:var(--fg);padding:6px;font-size:.7rem}
+.avatarok .kivalasztott{outline:3px solid var(--acc)}
+.avatarok svg{width:100%}
+.hullam{display:flex;gap:3px;height:36px;align-items:center}
+.hullam i{width:5px;height:100%;background:#a0522d;animation:h .6s infinite alternate}
+.hullam i:nth-child(odd){animation-delay:.3s}
+@keyframes h{to{height:20%}}
+.lap{background:#f4ecd8;color:#111;font-family:"Times New Roman",serif;text-align:center;padding:30px;border:8px double #111;max-width:900px;margin:auto}
+.lap h1{font-size:4.5rem;margin:0}
+body[data-tema=festive] .lap{border:10px double #b8860b}
+.lap svg{width:60px;vertical-align:middle}
+@media (prefers-reduced-motion:reduce){.hullam i{animation:none}}
+@media print{
+ body>*:not(#nyomtat){display:none!important}
+ body{background:#fff}
+ #nyomtat{display:block!important;color:#000;background:#fff;font:12pt/1.4 "Times New Roman",serif}
+ .boritek{page-break-before:always}
+ .boritek h1{border:6px solid #000;text-align:center;padding:24px;font-size:44pt;margin:0 0 20px}
+ .jegyzokonyv{font-family:"Courier New",monospace;border:2px solid #000;padding:10px;margin-bottom:16px}
+ .szamla{border-collapse:collapse;width:100%;margin-bottom:16px}
+ .szamla td,.szamla caption{border:1px solid #000;padding:4px 8px;text-align:left}
+ .chat{margin-bottom:16px}
+ .chat p{border:1px solid #000;border-radius:14px;padding:6px 12px;max-width:75%}
+ .chat p:nth-child(even){margin-left:25%}
+ .naplo{font-style:italic;margin-bottom:16px}
+}
+
+.fulek{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.fulek button{font-size:.72rem;padding:.6em .2em;background:var(--panel);color:var(--fg)}
+.fulek .on{background:var(--acc);color:#1a1205}
+.mobil select{width:100%;padding:.7em;margin:6px 0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+.szef{display:flex;gap:8px;justify-content:center}
+.szef div{display:flex;flex-direction:column;align-items:center}
+.szef b{font:700 2.2rem "Courier New",monospace}
+.uv{position:relative;width:300px;max-width:100%;height:120px}
+.uv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.uvt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#111;color:#b6ff00;font:700 1.1rem "Courier New",monospace;text-align:center;padding:8px}
+.tabla{position:relative}
+.nyom{position:relative;z-index:1}
+#vonal{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ora{font:700 3rem "Courier New",monospace;color:var(--acc2)}
+.suga{border:1px dashed var(--acc);padding:8px;margin-top:10px}
+.hopehely{position:fixed;top:-30px;color:#fff;pointer-events:none;z-index:0;animation:esik linear infinite}
+@keyframes esik{to{transform:translateY(110vh)}}
+@media (prefers-reduced-motion:reduce){.hopehely{animation:none}}
