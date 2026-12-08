@@ -68,3 +68,56 @@ body[data-tema=festive] .lap{border:10px double #b8860b}
 .hopehely{position:fixed;top:-30px;color:#fff;pointer-events:none;z-index:0;animation:esik linear infinite}
 @keyframes esik{to{transform:translateY(110vh)}}
 @media (prefers-reduced-motion:reduce){.hopehely{animation:none}}
+
+.av{overflow:visible}
+.lebeg{animation:leb 3s ease-in-out infinite}
+@keyframes leb{50%{transform:translateY(-2px)}}
+.szem{transform-box:fill-box;transform-origin:center;animation:pisl 4s infinite}
+@keyframes pisl{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.ak{transform-box:fill-box;transform-origin:center;animation:bil 2.6s ease-in-out infinite}
+@keyframes bil{50%{transform:rotate(6deg)}}
+.av1 .ak{animation:puls 1.2s ease-in-out infinite}
+@keyframes puls{50%{opacity:.35;transform:scale(1.06)}}
+.vill{animation:vill 3s infinite}
+@keyframes vill{0%,88%,100%{opacity:0}92%{opacity:1}}
+.pulz{animation:pz .4s}
+@keyframes pz{50%{transform:scale(1.08);box-shadow:0 0 14px var(--acc)}}
+.avatarok em{display:block;font-size:.65rem;font-weight:400;font-style:italic}
+.felso{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--panel);padding:8px 14px;border-radius:8px}
+.felso .k{font:700 2rem "Courier New",monospace;color:var(--acc)}
+.felso .ora{margin-left:auto;font-size:2rem}
+.ticker{overflow:hidden;white-space:nowrap;background:var(--acc);color:#1a1205;margin:8px 0;border-radius:6px;font:700 1.1rem "Courier New",monospace}
+.ticker span{display:inline-block;padding:6px 0 6px 100%;animation:tick 28s linear infinite}
+@keyframes tick{to{transform:translateX(-100%)}}
+.kozpont{display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start}
+.irany,.log{background:var(--panel);border:1px solid var(--acc);border-radius:8px;padding:10px;margin-bottom:10px}
+.log ul{list-style:none;margin:0;padding:0;font-size:.85rem}
+.log time{color:var(--acc2);font-family:"Courier New",monospace}
+.nyom.hp{background:#1c1630;color:#f0e6ff;grid-column:span 2}
+.hp .hullam{height:60px}
+.hp .hullam i:nth-child(3n){animation-duration:.35s}
+.hp .hullam i:nth-child(4n){animation-duration:.8s}
+.gy.tort{background:#cfe9cf}
+.gy .st{font-weight:700}
+.jatekos{position:relative}
+.bubi{position:absolute;bottom:115%;left:0;min-width:150px;background:#fff;color:#111;padding:6px 12px;border:2px solid #111;border-radius:14px;font:700 .9rem "Comic Sans MS",cursive,sans-serif;animation:pop .3s}
+.bubi::after{content:"";position:absolute;top:100%;left:24px;border:8px solid transparent;border-top-color:#111}
+@keyframes pop{from{transform:scale(.4)}}
+@media (max-width:900px){.kozpont{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.lebeg,.szem,.ak,.vill,.ticker span{animation:none}}
+@media print{
+ .jegyzokonyv{position:relative;border:3px double #000;padding:14px}
+ .jegyzokonyv .belyeg{position:absolute;top:10px;right:14px;border:4px solid #b00;color:#b00;padding:2px 12px;font:700 20pt "Courier New",monospace;transform:rotate(-8deg)}
+ .jegyzokonyv .alairas{margin-top:28px}
+ .szamla{width:80mm;font-family:"Courier New",monospace;border:1px dashed #000;padding:8px}
+ .szamla table{width:100%;border-collapse:collapse}
+ .szamla td{border:0;border-bottom:1px dotted #000;padding:2px}
+ .szamla .vegosszeg{font-weight:700;font-size:14pt;border-top:2px solid #000}
+ .chat p{max-width:70%;border:1px solid #000;border-radius:14px;padding:6px 12px;margin:6px 0}
+ .chat p.bal{margin-left:0}
+ .chat p.jobb{margin-left:auto;background:#eee}
+ .chat small{display:block;font-size:8pt}
+ .naplo{font-style:italic;font-family:"Georgia",serif;background:repeating-linear-gradient(#fff,#fff 23px,#9ab 24px);line-height:24px;padding:0 10px;border-left:3px solid #c00}
+ .ujsag h2{border-top:4px double #000;border-bottom:4px double #000;text-align:center;font:700 22pt "Times New Roman",serif;padding:6px 0}
+ .ujsag .hasab{column-count:2;column-gap:20px;text-align:justify;column-rule:1px solid #000}
+}
