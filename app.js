@@ -1,5 +1,5 @@
 "use strict";
-const GITHUB_CONFIG = { user: "", repo: "", mappa: "ugyek" };
+const GITHUB_CONFIG = { user: "exemteste", repo: "Nyomozo-jatek", mappa: "ugyek" };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, "");
@@ -80,28 +80,33 @@ const ment = () => allapot && localStorage.setItem("krimi", JSON.stringify(allap
 /* Főmenü */
 function menu() {
   document.body.dataset.tema = "noir";
-  $("#app").innerHTML = `<h1>🕵️ Nyomozótábla</h1>${allapot ? `<p><button id="folyt">Félbehagyott nyomozás folytatása (${allapot.szerep == "tv" ? "TV" : "mobil"}, kód: ${esc(allapot.kod)})</button></p>` : ""}<button id="tv">📺 TV / Központi képernyő</button> <button id="mob">📱 Mobil / Nyomozó terminál</button>`;
-  $("#tv").onclick = archivum; $("#mob").onclick = belepes;
+  ugyFrissit = () => {};
+  $("#app").innerHTML = `<h1>🕵️ Nyomozótábla</h1>${allapot ? `<p><button id="folyt">Félbehagyott nyomozás folytatása (${allapot.szerep == "tv" ? "TV" : "mobil"}, kód: ${esc(allapot.kod)})</button></p>` : ""}<p><button id="tv">📺 TV / Központi képernyő</button> <button id="mob">📱 Mobil / Nyomozó terminál</button></p><div id="ap"></div>`;
+  $("#tv").onclick = () => $("#ap").scrollIntoView({ behavior: "smooth" });
+  $("#mob").onclick = belepes;
   if (allapot) $("#folyt").onclick = () => allapot.szerep == "tv" ? tvNyit() : mobilCsat();
+  archivumPanel($("#ap"));
 }
 
 /* Bűnügyi Archívum – csak metaadatok jelennek meg */
-async function archivum() {
-  $("#app").innerHTML = "<h1>Bűnügyi Archívum</h1><p id='st'>Ügyek betöltése…</p><div id='kk' class='kartyak'></div><p><button id='kezi'>+ Kézi Base64 ügy betöltése</button><button id='vissza'>Vissza</button></p>";
-  const lista = [TESZT];
-  const rajz = () => { $("#kk").innerHTML = lista.map((u, i) => `<div class="kartya"><h3>${esc(u.cim)}</h3><p>${esc(u.leiras)}</p><small>Nehézség: ${esc(u.nehezseg)}, játékosok: ${esc(u.jatekosok)}, időtartam: ${esc(u.idotartam)}, borítékok: ${esc(u.boritekok_szama)}, téma: ${esc(u.tema || "noir")}</small><p><button data-i="${i}" data-a="j">Játék indítása</button><button data-i="${i}" data-a="n">Borítékok nyomtatása</button></p></div>`).join(""); };
-  $("#kk").onclick = e => { const b = e.target.closest("button"); if (!b) return; const u = lista[b.dataset.i]; b.dataset.a == "j" ? tvStart(u) : nyomtat(u); };
-  $("#kezi").onclick = () => { try { lista.push(dekod(prompt("Illeszd be a Base64 ügyet:"))); rajz(); } catch (e) { alert("Hibás Base64 vagy JSON."); } };
-  $("#vissza").onclick = menu;
+function archivumPanel(c) {
+  c.innerHTML = "<h2>Bűnügyi Archívum</h2><p id='st'></p><div id='kk' class='kartyak'></div><p><button id='kezi'>+ Kézi Base64 ügy betöltése</button><button id='frissit'>↻ GitHub-ügyek újratöltése</button></p>";
+  const rajz = () => {
+    const st = $("#st"), kk = $("#kk"); if (!st || !kk) return;
+    st.textContent = ugyAllapot;
+    kk.innerHTML = ugyek.map((u, i) => `<div class="kartya"><h3>${esc(u.cim)}</h3><p>${esc(u.leiras)}</p><small>Nehézség: ${esc(u.nehezseg)}, játékosok: ${esc(u.jatekosok)}, időtartam: ${esc(u.idotartam)}, borítékok: ${esc(u.boritekok_szama)}, téma: ${esc(u.tema || "noir")}</small><p><button data-i="${i}" data-a="j">Játék indítása (TV)</button><button data-i="${i}" data-a="n">Borítékok nyomtatása</button></p></div>`).join("");
+  };
+  ugyFrissit = rajz;
+  $("#kk").onclick = e => { const b = e.target.closest("button"); if (!b) return; const u = ugyek[b.dataset.i]; b.dataset.a == "j" ? tvStart(u) : nyomtat(u); };
+  $("#kezi").onclick = () => {
+    try { const u = ugyOlvas(prompt("Illeszd be a Base64 ügyet:") || ""); u._kezi = true; ugyek.push(u); rajz(); }
+    catch (e) { console.error("Kézi ügybetöltési hiba:", e); alert("Hibás Base64 vagy JSON: " + e.message); }
+  };
+  $("#frissit").onclick = () => {
+    ugyek.splice(0, ugyek.length, ...ugyek.filter(u => u === TESZT || u._kezi));
+    ugyAllapot = "Ügyek betöltése a GitHubról…"; rajz(); ugyBetoltes();
+  };
   rajz();
-  try {
-    const h = location.hostname, u = GITHUB_CONFIG.user || (h.endsWith(".github.io") ? h.split(".")[0] : ""), r = GITHUB_CONFIG.repo || location.pathname.split("/")[1];
-    if (u && r) {
-      const fl = await (await fetch(`https://api.github.com/repos/${u}/${r}/contents/${GITHUB_CONFIG.mappa}`)).json();
-      for (const f of fl.filter(f => f.name.endsWith(".txt"))) lista.push(dekod(await (await fetch(f.download_url)).text()));
-    }
-  } catch (e) {}
-  $("#st").textContent = ""; rajz();
 }
 
 /* Vak borítéknyomtatás */
@@ -303,5 +308,38 @@ $("#app").addEventListener("click", e => {
   if (e.target.closest("[data-o]") && allapot && allapot.ugy) { oraToggle(); tvRajz(); }
   mobilKlikk(e);
 });
+
+/* Ügyek betöltése a GitHub-mappából az oldal betöltésekor */
+const ugyek = [TESZT]; let ugyAllapot = "Ügyek betöltése a GitHubról…", ugyFrissit = () => {};
+function ugyOlvas(t) {
+  t = String(t).replace(/^\uFEFF/, "").trim();
+  let u;
+  try { u = dekod(t.replace(/\s+/g, "")); } catch (e) { if (t[0] != "{") throw e; u = JSON.parse(t); }
+  if (!u || !u.cim || !Array.isArray(u.nyomok) || !Array.isArray(u.boritekok)) throw new Error("Az ügyből hiányzik a cim, nyomok vagy boritekok mező.");
+  return u;
+}
+async function ugyBetoltes() {
+  const G = GITHUB_CONFIG, vegpont = `https://api.github.com/repos/${G.user}/${G.repo}/contents/${G.mappa}`;
+  try {
+    const v = await fetch(vegpont, { cache: "no-store" });
+    if (!v.ok) throw new Error(`GitHub API hiba: ${v.status} ${v.statusText} (${vegpont})${v.status == 403 ? " – valószínűleg elérted az API-korlátot, próbáld később" : ""}`);
+    const fl = await v.json();
+    if (!Array.isArray(fl)) throw new Error("A GitHub nem fájllistát adott vissza: " + JSON.stringify(fl).slice(0, 200));
+    let db = 0;
+    for (const f of fl.filter(f => f.type == "file" && /\.(txt|json)$/i.test(f.name))) {
+      try {
+        const r = await fetch(f.download_url, { cache: "no-store" });
+        if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`);
+        ugyek.push(ugyOlvas(await r.text())); db++; ugyAllapot = `${db} GitHub-ügy betöltve…`; ugyFrissit();
+      } catch (e) { console.error(`Az ügyfájl betöltése sikertelen (${f.name}):`, e); }
+    }
+    ugyAllapot = `${db} GitHub-ügy betöltve.`;
+  } catch (e) {
+    console.error("A GitHub ügymappa lekérdezése sikertelen:", e);
+    ugyAllapot = "A GitHub-ügyek betöltése nem sikerült (a részletek a böngészőkonzolban).";
+  }
+  ugyFrissit();
+}
+ugyBetoltes();
 
 menu();
