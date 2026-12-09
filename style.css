@@ -121,3 +121,41 @@ body[data-tema=festive] .lap{border:10px double #b8860b}
  .ujsag h2{border-top:4px double #000;border-bottom:4px double #000;text-align:center;font:700 22pt "Times New Roman",serif;padding:6px 0}
  .ujsag .hasab{column-count:2;column-gap:20px;text-align:justify;column-rule:1px solid #000}
 }
+
+body[data-tema=thriller]{--bg:#050507;--panel:#16080c;--fg:#e9e9e9;--acc:#d8001f;--acc2:#ff5a5a;--line:#4a0d16}
+body[data-tema=thriller]::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;background:repeating-linear-gradient(transparent 0 2px,#0007 2px 4px)}
+body[data-tema=impostor]{--bg:#2b2f33;--panel:#3a4047;--fg:#eceff1;--acc:#ffb300;--acc2:#ff3d3d;--line:#59616b}
+body[data-tema=impostor] main::before{content:"● REC  CAM-02";display:block;color:#ff3d3d;font:700 .9rem "Courier New",monospace;animation:pisl 1s steps(2) infinite}
+body[data-tema=party]{--bg:#26106a;--panel:#4a2fa8;--fg:#fff;--acc:#ffe600;--acc2:#00e5ff;--line:#ff2d95}
+body[data-tema=party] h1,body[data-tema=party] h2{font-family:"Comic Sans MS",cursive,sans-serif;text-shadow:3px 3px 0 #ff2d95}
+.hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.hub button{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:14px;background:var(--panel);color:var(--fg);border:2px solid var(--line);font-size:.85rem}
+.hub button b{font-size:1.6rem}
+.hub button small{font-weight:400;opacity:.8}
+.hub .on{border-color:var(--acc);box-shadow:0 0 14px var(--acc)}
+.glitch{animation:gl .12s infinite;filter:contrast(1.5) hue-rotate(40deg) saturate(2)}
+@keyframes gl{25%{transform:translate(-5px,2px)}75%{transform:translate(5px,-2px)}}
+.glitch .idoszalag{visibility:hidden}
+.idoszalag{position:relative;height:56px;margin:8px 0;border-bottom:3px solid var(--acc)}
+.idoszalag i{position:absolute;bottom:-1px;font-size:.7rem;font-style:normal;color:var(--acc2)}
+.idoszalag i:nth-child(1){left:0}
+.idoszalag i:nth-child(2){left:50%}
+.idoszalag i:nth-child(3){right:0}
+.pt{position:absolute;white-space:nowrap;font-size:.72rem;transform:translateX(-50%);color:var(--acc)}
+@media (min-width:901px){.kozpont{grid-template-columns:1fr 2fr 1fr}}
+.akta{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;font-size:.85rem}
+.akta.tort{border-color:#2ecc71}
+.fl{font:700 12px "Courier New",monospace;paint-order:stroke;stroke:#000;stroke-width:3px}
+.lap.vervoros{background:#7a0000;color:#fff;border-color:#000}
+.rgb{width:100%;background:#fff;border-radius:6px}
+.rgb.l-r .gg,.rgb.l-r .gb,.rgb.l-g .gr,.rgb.l-g .gb,.rgb.l-b .gr,.rgb.l-b .gg{display:none}
+.mobil input[type=range]{padding:0}
+@media print{body::after{display:none!important}}
+
+.aura{transform-box:fill-box;transform-origin:center;opacity:.7;animation:aura 2.4s ease-in-out infinite}
+@keyframes aura{50%{transform:scale(1.18);opacity:.15}}
+@media (prefers-reduced-motion:reduce){.aura{animation:none}}
+.rej{width:100%;max-width:260px;display:block;margin:auto;color:var(--fg)}
+#rko{transform-origin:100px 100px;transition:transform .3s}
+#aleir{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:.9rem}
+#aleir h3,#aleir p{margin:.2em 0}
