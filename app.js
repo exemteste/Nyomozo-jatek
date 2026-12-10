@@ -1,4 +1,5 @@
 "use strict";
+const PEER_OPT = { debug: 1, config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }], iceCandidatePoolSize: 4 } };
 const GITHUB_CONFIG = { user: "exemteste", repo: "Nyomozo-jatek", mappa: "ugyek" };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -81,13 +82,18 @@ const TESZT = {
 
 /* Állapot és mentés */
 let allapot = null, tvPeer, szerver; const kapcsolatok = {};
-const torol = () => { try { localStorage.removeItem("krimi"); } catch (e) {} };
-try {
-  allapot = JSON.parse(localStorage.getItem("krimi"));
-  const jo = allapot && typeof allapot == "object" && ((allapot.szerep == "tv" && allapot.ugy && Array.isArray(allapot.ugy.nyomok) && Array.isArray(allapot.ugy.boritekok) && Array.isArray(allapot.feloldott) && allapot.jatekosok && typeof allapot.jatekosok == "object") || (allapot.szerep == "mobil" && allapot.kod && allapot.nev && Array.isArray(allapot.feloldott)));
-  if (!jo) { allapot = null; torol(); }
-} catch (e) { allapot = null; }
-const ment = () => { try { if (allapot) localStorage.setItem("krimi", JSON.stringify(allapot)); } catch (e) { console.error("Mentési hiba:", e); } };
+const torol = r => { try { localStorage.removeItem("krimi-" + (r || "tv")); } catch (e) {} };
+const mentes = { tv: null, mobil: null };
+function olvas(r) {
+  try {
+    const a = JSON.parse(localStorage.getItem("krimi-" + r));
+    const jo = a && typeof a == "object" && a.szerep == r && (r == "tv" ? a.ugy && Array.isArray(a.ugy.nyomok) && Array.isArray(a.ugy.boritekok) && Array.isArray(a.feloldott) && a.jatekosok && typeof a.jatekosok == "object" : a.kod && a.nev && Array.isArray(a.feloldott));
+    if (jo) return a; torol(r);
+  } catch (e) { torol(r); }
+  return null;
+}
+try { localStorage.removeItem("krimi"); } catch (e) {}
+const ment = () => { try { if (allapot) localStorage.setItem("krimi-" + allapot.szerep, JSON.stringify(allapot)); } catch (e) { console.error("Mentési hiba:", e); } };
 
 /* Főmenü */
 
@@ -117,10 +123,24 @@ function tvNyit() {
   document.body.dataset.tema = allapot.ugy.tema || "noir";
   allapot.tipp = allapot.tipp || {}; allapot.szav = allapot.szav || {}; allapot.megtort = allapot.megtort || {}; allapot.naplo = allapot.naplo || []; kepernyo = "tabla";
   allapot.ido = allapot.ido ?? (parseInt(allapot.ugy.idotartam) * 60 || 900); ho(); ambient(allapot.ugy.tema || "noir");
-  tvPeer = new Peer("krimijatek-" + allapot.kod);
-  tvPeer.on("connection", c => { c.on("data", m => tvUzenet(c, m)); c.on("close", () => { if (c.nev && kapcsolatok[c.nev] === c) delete kapcsolatok[c.nev]; }); });
-  tvPeer.on("disconnected", () => { try { tvPeer.reconnect(); } catch (e) {} });
-  tvPeer.on("error", e => { sav("Hálózati hiba: " + e.type); if (e.type == "unavailable-id" && ++tvPr < 8) setTimeout(() => { if (allapot && allapot.szerep == "tv" && kepernyo == "tabla") tvNyit(); }, 4000); });
+  try { if (tvPeer) tvPeer.destroy(); } catch (e) {}
+  if (typeof Peer == "undefined") { netKi("🔴 A PeerJS könyvtár nem töltődött be (hálózat vagy reklámblokkoló?)."); tvRajz(); return; }
+  netKi("⏳ Csatlakozás a jelzőszerverhez…");
+  const p = tvPeer = new Peer("krimijatek-" + allapot.kod, PEER_OPT);
+  p.on("open", () => { tvPr = 0; netKi("🟢 A szoba nyitva, jöhetnek a játékosok"); });
+  p.on("connection", c => {
+    c.on("data", m => { try { tvUzenet(c, m); } catch (e) { console.error("TV üzenetkezelési hiba:", e); try { c.send({ t: "uz", szoveg: "A TV hibát jelzett: " + e.message }); } catch (_) {} } });
+    c.on("close", () => { if (c.nev && kapcsolatok[c.nev] === c) delete kapcsolatok[c.nev]; });
+    c.on("error", err => console.error("Kapcsolati hiba (" + (c.nev || c.peer) + "):", err));
+  });
+  p.on("disconnected", () => { netKi("🟡 Megszakadt a jelzőszerver-kapcsolat, újracsatlakozás…"); try { p.reconnect(); } catch (e) {} });
+  p.on("error", e => {
+    netKi("🔴 Hálózati hiba: " + e.type + (e.message ? " – " + e.message : "")); console.error("TV PeerJS hiba:", e);
+    if (e.type == "unavailable-id") {
+      if (!Object.keys(allapot.jatekosok).length) { allapot.kod = String(1000 + Math.floor(Math.random() * 9000)); ment(); tvNyit(); }
+      else if (++tvPr < 12) setTimeout(() => { if (allapot && allapot.szerep == "tv" && kepernyo == "tabla") tvNyit(); }, 4000);
+    }
+  });
   tvRajz();
 }
 const nyomHtml = n => `<div class="nyom${n.tipus == "hangposta" ? " hp" : ""}" data-id="n:${esc(n.kod || "")}"><h3>${n.tipus == "hangposta" ? "🎙️ " : ""}${esc(n.cim)}</h3>${n.svg || ""}<p>${esc(n.szoveg)}</p>${n.tipus == "hangposta" ? `<div class="hullam">${"<i></i>".repeat(28)}</div><button data-p="${esc(n.kod)}">▶ Újrajátszás</button>` : ""}</div>`;
@@ -151,15 +171,26 @@ function belepes() {
 function mobilCsat(csendes) {
   if (!csendes) document.body.dataset.tema = "noir";
   try { if (mp) mp.destroy(); } catch (e) {}
-  const p = mp = new Peer();
+  if (typeof Peer == "undefined") return hibaKi("peerjs-hianyzik", "A PeerJS könyvtár nem töltődött be (hálózat vagy reklámblokkoló?).", "");
+  cs("Kapcsolódás a jelzőszerverhez…", csendes);
+  let ok2 = false, proba = 0, csatolt = false;
+  const p = mp = new Peer(undefined, PEER_OPT);
+  const diag = () => `Jelzőszerver: ${p.open ? "kész" : "nincs"}; adatcsatorna: ${szerver ? (szerver.open ? "nyitva" : "nem nyílt meg") : "nincs"}; ICE: ${szerver && szerver.peerConnection ? szerver.peerConnection.iceConnectionState : "n/a"}; hálózat: ${navigator.onLine ? "online" : "offline"}`;
+  const hello = () => { if (szerver && szerver.open) szerver.send({ t: "hello", nev: allapot.nev, av: allapot.av }); };
+  const rt = setInterval(() => { if (ok2 || mp !== p || ++proba > 4) return clearInterval(rt); hello(); }, 4000);
+  setTimeout(() => { if (!ok2 && mp === p) { if (csendes) ujra(); else hibaKi("idotullepes", "A TV nem válaszolt időben.", diag()); } }, 15000);
   p.on("disconnected", () => { try { p.reconnect(); } catch (e) {} });
   p.on("open", () => {
+    if (csatolt) return; csatolt = true;
+    cs("A TV keresése (szobakód: " + allapot.kod + ")…", csendes);
     szerver = p.connect("krimijatek-" + allapot.kod, { reliable: true });
-    szerver.on("open", () => szerver.send({ t: "hello", nev: allapot.nev, av: allapot.av }));
-    szerver.on("close", ujra); szerver.on("error", ujra);
+    szerver.on("open", () => { cs("Kapcsolat kész, szinkronizálás…", csendes); hello(); });
+    szerver.on("close", () => { if (mp !== p) return; if (!ok2 && !csendes) hibaKi("close", "Az adatcsatorna lezárult, mielőtt a TV válaszolt volna.", diag()); else ujra(); });
+    szerver.on("error", err => { if (mp !== p) return; if (!ok2 && !csendes) hibaKi((err && err.type) || "conn-error", (err && err.message) || "", diag()); else ujra(); });
     szerver.on("data", m => {
+      try {
       const CAP = { szef: m.szef, uv: m.uv, rad: m.rad, rgb: m.rgb, rej: m.rej, uvId: m.uvId };
-      if (m.t == "ok") { document.body.dataset.tema = m.tema || "noir"; ho(); allapot.imp = m.tema == "impostor"; allapot.feloldott = m.feloldott; allapot.szavazott = !!m.szavazott; gyan = m.gy || []; Object.assign(allapot, CAP); ment(); mobilRajz("Csatlakozva."); }
+      if (m.t == "ok") { ok2 = true; ujraN = 0; document.body.dataset.tema = m.tema || "noir"; ho(); allapot.imp = m.tema == "impostor"; allapot.feloldott = m.feloldott; allapot.szavazott = !!m.szavazott; gyan = m.gy || []; Object.assign(allapot, CAP); ment(); mobilRajz("Csatlakozva."); }
       if (m.t == "rossz") { jelzes(false); $("#uz").textContent = "❌ Hibás kód."; }
       if (m.t == "jo") { if (!allapot.feloldott.includes(m.cim)) allapot.feloldott.push(m.cim); Object.assign(allapot, CAP); ment(); jelzes(true); mobilRajz("✅ Új nyom: " + m.cim); }
       if (m.t == "reakcio") $("#uz").textContent = "💬 " + m.szoveg;
@@ -172,9 +203,10 @@ function mobilCsat(csendes) {
       if (m.t == "en") { allapot.en = m.e; const e = $("#en"); if (e) e.textContent = m.e; }
       if (m.t == "pulzus") { allapot.pul = { nev: m.nev, bpm: m.bpm }; if (ful == 1) mobilRajz("🫀 " + m.nev + ": " + m.bpm + " BPM"); }
       if (m.t == "szerep") { allapot.rol = m.szerep; allapot.tcel = m.cel; allapot.pult = false; ment(); mobilRajz("🕶️ Szereped: " + (m.szerep == "tegla" ? "Beépített Elkövető (Tégla). Célod: " + (m.cel || "félrevezetni a csapatot") : "Tiszta Nyomozó")); setTimeout(() => { const u = $("#uz"); if (u && u.textContent.startsWith("🕶️")) u.textContent = ""; }, 7000); }
+      } catch (e) { console.error("Üzenetkezelési hiba:", e); }
     });
   });
-  p.on("error", () => { if (csendes) return ujra(); $("#app").innerHTML = `<div class="mobil"><p>Nem sikerült csatlakozni (szobakód: ${esc(allapot.kod)}).</p><button onclick="location.reload()">Újrapróbálom</button></div>`; });
+  p.on("error", err => { if (mp !== p) return; console.error("PeerJS hiba:", err); if (csendes) { cs("Hiba: " + err.type, true); return ujra(); } hibaKi(err.type, err.message || "", diag()); });
 }
 
 /* Bővítések: óra, hóesés, vonalak, TV-logika, mobil fülek */
@@ -269,12 +301,13 @@ function ambientX(t) {
   else if (t == "festive") tik(3600, () => [784, 659, 523, 659].forEach((f, i) => setTimeout(() => sip(f, .4, .06), i * 380)));
 }
 function menu() {
+  mentes.tv = olvas("tv"); mentes.mobil = olvas("mobil");
   document.body.dataset.tema = szuro == "mind" ? "noir" : szuro; ho(); ugyFrissit = () => {};
-  $("#app").innerHTML = `<h1>🕵️ Nyomozótábla</h1><div class="hub">${Object.entries(MUFAJ).map(([k, v]) => `<button data-m="${k}" class="${szuro == k ? "on" : ""}"><b>${v[1]}</b>${v[0]}<small>${v[2]}</small></button>`).join("")}<button data-m="mind" class="${szuro == "mind" ? "on" : ""}"><b>🗂️</b>Összes ügy<small>Szűrés nélkül</small></button></div>${allapot ? `<p><button id="folyt">Félbehagyott nyomozás folytatása (${allapot.szerep == "tv" ? "TV" : "mobil"}, kód: ${esc(allapot.kod)})</button></p>` : ""}<p><button id="tv">📺 TV / Központi képernyő</button> <button id="mob">📱 Mobil / Nyomozó terminál</button></p><div id="ap"></div>`;
+  $("#app").innerHTML = `<h1>🕵️ Nyomozótábla</h1><div class="hub">${Object.entries(MUFAJ).map(([k, v]) => `<button data-m="${k}" class="${szuro == k ? "on" : ""}"><b>${v[1]}</b>${v[0]}<small>${v[2]}</small></button>`).join("")}<button data-m="mind" class="${szuro == "mind" ? "on" : ""}"><b>🗂️</b>Összes ügy<small>Szűrés nélkül</small></button></div>${["tv", "mobil"].filter(r => mentes[r]).map(r => `<p><button data-folyt="${r}">Félbehagyott nyomozás folytatása (${r == "tv" ? "TV" : "mobil"}, kód: ${esc(mentes[r].kod)})</button></p>`).join("")}<p><button id="tv">📺 TV / Központi képernyő</button> <button id="mob">📱 Mobil / Nyomozó terminál</button></p><div id="ap"></div>`;
   $(".hub").onclick = e => { const b = e.target.closest("button"); if (!b) return; szuro = b.dataset.m; ambient(szuro == "mind" ? null : szuro); menu(); };
   $("#tv").onclick = () => $("#ap").scrollIntoView({ behavior: "smooth" });
   $("#mob").onclick = belepes;
-  if (allapot) $("#folyt").onclick = () => allapot.szerep == "tv" ? tvNyit() : mobilCsat();
+  document.querySelectorAll("[data-folyt]").forEach(b => b.onclick = () => { allapot = mentes[b.dataset.folyt]; allapot.szerep == "tv" ? tvNyit() : mobilCsat(); });
   archivumPanel($("#ap"));
 }
 function archivumPanel(c) {
@@ -327,7 +360,7 @@ function tvRajz() {
   const as = U.svg ? { cim: U.svg_cim || "Helyszínrajz", svg: U.svg } : U.nyomok.find(n => n.svg && !A.feloldott.includes(n.kod)), ar = as && { tipus: "helyszin", kod: "alaprajz", cim: as.cim, svg: as.svg, szoveg: "" };
   const bo = Math.max(0, ...K.map(n => n.boritek || 0)), cel = A.celOver || (kov ? kov.feladat || kov.cim : "Vádemelés a telefonokon"), st = A.statOver || {}, G = U.gyanusitottak || [];
   const ido = K.filter(n => n.ido).map((n, i) => { const [h, mi] = n.ido.split(":").map(Number), p = Math.max(0, Math.min(100, ((h < 12 ? h + 24 : h) * 60 + mi - 1140) / 4.2)); return `<span class="pt" style="left:${p}%;top:${(i % 2) * 24}px">▼ ${esc(n.ido)} ${esc(n.hely || "")}</span>`; }).join("");
-  $("#app").innerHTML = `<div class="felso"><b>🕵️ PARANCSNOKI KÖZPONT</b><span>Szobakód: <b class="k">${A.kod}</b></span><button data-hang="1">🔊 Hang teszt</button><button data-o="1">${ora ? "⏸ Szünet" : "▶ Óra"}</button>${Object.keys(A.szav || {}).length ? `<button data-lezar="1">🗳️ Szavazás lezárása (${Object.keys(A.szav).length})</button>` : ""}${U.tema == "impostor" && !A.szerepek ? '<button data-szerep="1">🎭 Szerepek kiosztása</button>' : ""}<span class="ora" id="ora">${mmss(A.ido)}</span></div>
+  $("#app").innerHTML = `<div class="felso"><b>🕵️ PARANCSNOKI KÖZPONT</b><span>Szobakód: <b class="k">${A.kod}</b></span><span id="net">${esc(tvNet)}</span><button data-hang="1">🔊 Hang teszt</button><button data-o="1">${ora ? "⏸ Szünet" : "▶ Óra"}</button>${Object.keys(A.szav || {}).length ? `<button data-lezar="1">🗳️ Szavazás lezárása (${Object.keys(A.szav).length})</button>` : ""}${U.tema == "impostor" && !A.szerepek ? '<button data-szerep="1">🎭 Szerepek kiosztása</button>' : ""}<span class="ora" id="ora">${mmss(A.ido)}</span></div>
 <div class="ticker"><span>📻 ${esc(A.cimOver || U.cim)} • Cél: ${esc(cel)} • ${A.naplo.slice(-3).map(x => esc(x.sz)).join(" • ")}</span></div>
 <div class="idoszalag"><i>19:00</i><i>22:30</i><i>02:00</i>${ido}</div>
 <div class="kozpont"><aside><div class="irany"><h3>📋 Eligazítás</h3><p>${esc(U.leiras)}</p><p>🎯 <b>${esc(cel)}</b></p><p>Nyomok: <b>${K.length}/${U.nyomok.length}</b> • Nyitva: <b>${bo ? "BORÍTÉK #" + bo : "egyik sem"}</b></p></div><div class="log"><h3>📻 Rádióforgalmazás</h3><ul>${A.naplo.slice(-8).reverse().map(x => `<li><time>${esc(x.ido)}</time> ${esc(x.sz)}</li>`).join("")}</ul></div></aside>
@@ -337,13 +370,15 @@ function tvRajz() {
   vonalak();
 }
 function tvUzenet(c, m) {
+  if (!allapot || !allapot.ugy) return c.send({ t: "uz", szoveg: "A játék már véget ért, vagy még nem indult el." });
   const A = allapot, U = A.ugy, j = A.jatekosok[c.nev], ny = k => U.nyomok.find(n => n.kod == k), T = U.tema || "noir";
-  const kep = () => { const K = A.feloldott.map(ny), f = x => K.filter(n => n[x]).pop(); return { szef: K.some(n => n.szef), uv: f("uv") && f("uv").uv, uvId: f("uv") && f("uv").kod, rad: f("radio") && f("radio").radio, rgb: f("rgb") && f("rgb").rgb, rej: f("rejtjel") && f("rejtjel").rejtjel }; };
+  const kep = () => { const K = A.feloldott.map(ny).filter(Boolean), f = x => K.filter(n => n[x]).pop(); return { szef: K.some(n => n.szef), uv: f("uv") && f("uv").uv, uvId: f("uv") && f("uv").kod, rad: f("radio") && f("radio").radio, rgb: f("rgb") && f("rgb").rgb, rej: f("rejtjel") && f("rejtjel").rejtjel }; };
   if (m.t == "hello") {
     A.jatekosok[m.nev] = A.jatekosok[m.nev] || { nev: m.nev, av: m.av, pont: 0 };
     if (kapcsolatok[m.nev] && kapcsolatok[m.nev] !== c) { try { kapcsolatok[m.nev].close(); } catch (e) {} }
     kapcsolatok[m.nev] = c; c.nev = m.nev;
-    c.send({ t: "ok", szavazott: !!(A.szav && A.szav[m.nev]), tema: T, feloldott: A.feloldott.map(k => ny(k).cim), gy: (U.gyanusitottak || []).map(g => ({ nev: g.nev, leiras: g.leiras })), ...kep() });
+    if (A.szerepek && !A.szerepek[m.nev]) A.szerepek[m.nev] = "tiszta";
+    c.send({ t: "ok", szavazott: !!(A.szav && A.szav[m.nev]), tema: T, feloldott: A.feloldott.map(k => (ny(k) || {}).cim || k), gy: (U.gyanusitottak || []).map(g => ({ nev: g.nev, leiras: g.leiras })), ...kep() });
     if (A.szerepek && A.szerepek[m.nev]) c.send({ t: "szerep", szerep: A.szerepek[m.nev], cel: U.tegla_cel });
     if (T == "party" && U.mellekcelok) { A.cel = A.cel || {}; A.cel[m.nev] = A.cel[m.nev] || U.mellekcelok[Object.keys(A.cel).length % U.mellekcelok.length]; c.send({ t: "cel", szoveg: A.cel[m.nev] }); }
     mind({ t: "n", nevek: Object.keys(A.jatekosok) });
@@ -468,6 +503,8 @@ function mobilKlikk(e) {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   navigator.vibrate && navigator.vibrate(30); b.classList.add("pulz"); setTimeout(() => b.classList.remove("pulz"), 400);
   const kuld = m => szerver && szerver.open ? szerver.send(m) : $("#uz").textContent = "Nincs kapcsolat a TV-vel.";
+  if (b.id == "ujbe") return mobilCsat();
+  if (b.id == "vissza") return menu();
   if (d.f != null) { ful = +d.f; mobilRajz(); }
   else if (d.w != null) { const w = $("#w" + d.w); w.textContent = (+w.textContent + +d.d + 10) % 10; }
   else if (d.sz != null) kuld({ t: "szab", tip: +d.sz });
@@ -512,10 +549,6 @@ function rejFrissit() {
 
 /* Hibajavítások: újracsatlakozás, UV-lámpa */
 let mp = null, ujraT = null, tvPr = 0;
-function ujra() {
-  clearTimeout(ujraT);
-  ujraT = setTimeout(() => { if (allapot && allapot.szerep == "mobil" && !(szerver && szerver.open)) mobilCsat(true); }, 1500);
-}
 document.addEventListener("visibilitychange", () => { if (!document.hidden && allapot && allapot.szerep == "mobil" && szerver && !szerver.open) mobilCsat(true); });
 function uvLampa() {
   const c = $("#uvc"); if (!c) return;
@@ -526,5 +559,30 @@ function uvLampa() {
   c.onpointermove = e => { if (!e.buttons) return; const r = c.getBoundingClientRect(); x.globalCompositeOperation = "destination-out"; x.beginPath(); x.arc((e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height, 24, 0, 7); x.fill(); };
   c.onpointerup = c.onpointercancel = () => { if (kesz()) { (allapot.uvScratched = allapot.uvScratched || {})[allapot.uvId] = true; ment(); c.remove(); } };
 }
+
+/* Kapcsolat-diagnosztika és állapotjelzés */
+let ujraN = 0, tvNet = "⏳ Csatlakozás a jelzőszerverhez…";
+function netKi(t) { tvNet = t; const e = $("#net"); if (e) e.textContent = t; }
+function cs(t, csendes) {
+  if (csendes) { const u = $("#uz"); if (u) u.textContent = "🔄 " + t; return; }
+  $("#app").innerHTML = `<div class="mobil"><h2>🔌 Csatlakozás a szobához</h2><p id="cs">${esc(t)}</p></div>`;
+}
+function hibaKi(tipus, uzenet, diag) {
+  const M = { "peer-unavailable": "A TV nem található ezzel a szobakóddal. Ellenőrizd a kódot, és hogy a TV oldala nyitva van-e.", network: "Hálózati hiba: a jelzőszerver nem érhető el.", "server-error": "A jelzőszerver hibát jelzett.", "socket-error": "Megszakadt a jelzőszerver-kapcsolat.", "socket-closed": "A jelzőszerver lezárta a kapcsolatot.", webrtc: "WebRTC hiba: a két eszköz között nem épült fel közvetlen kapcsolat (más hálózat vagy tűzfal?).", "browser-incompatible": "Ez a böngésző nem támogatja a WebRTC-t.", idotullepes: "Nem jött válasz a TV-től. Más hálózaton (pl. mobilnet) szigorú NAT esetén TURN-szerver is kellhet.", "peerjs-hianyzik": "A PeerJS nem töltődött be." };
+  console.error("Csatlakozási hiba:", tipus, uzenet, diag);
+  $("#app").innerHTML = `<div class="mobil"><h2>❌ Nem sikerült csatlakozni</h2><p><b>Hiba típusa:</b> ${esc(tipus)}</p><p>${esc(M[tipus] || "")}</p><p>${esc(uzenet)}</p><p><small>${esc(diag)}</small></p><p><button id="ujbe">Újrapróbálom</button> <button id="vissza">Vissza</button></p></div>`;
+}
+function ujra() {
+  clearTimeout(ujraT);
+  ujraT = setTimeout(() => {
+    if (allapot && allapot.szerep == "mobil" && !(szerver && szerver.open)) { ujraN++; cs("Újracsatlakozás (" + ujraN + ". próba)…", true); mobilCsat(true); }
+  }, Math.min(1500 * 2 ** ujraN, 20000));
+}
+setInterval(() => {
+  if (!allapot || allapot.szerep != "tv" || !tvPeer || kepernyo == "vege") return;
+  if (tvPeer.destroyed) tvNyit(); else if (tvPeer.disconnected) { try { tvPeer.reconnect(); } catch (e) {} }
+}, 10000);
+addEventListener("unhandledrejection", e => console.error("Kezeletlen Promise-hiba:", e.reason));
+addEventListener("error", e => console.error("Futásidejű hiba:", e.message, (e.filename || "") + ":" + (e.lineno || "")));
 
 menu();
