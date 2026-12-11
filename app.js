@@ -23,6 +23,45 @@ function isClueUnlocked(n) {
   });
 }
 
+/* Dinamikus relevancia-vizsgálat: átugrott köztes nyomok kiszűrése */
+function isClueRelevant(U, n, idx) {
+  if (!U || !Array.isArray(U.nyomok)) return true;
+  const maxUnlockedIdx = U.nyomok.reduce((m, x, i) => isClueUnlocked(x) ? i : m, -1);
+  if (idx >= maxUnlockedIdx) return true;
+
+  const k = clueKey(n);
+  const nk = norm(k);
+  const szoveg = norm([n.szoveg, n.radio && n.radio.szoveg, n.rgb && n.rgb.szoveg, n.uv, n.feladat].filter(Boolean).join(" "));
+
+  // 1. Ha ez a nyom egy olyan következő kódra mutat, amit a csapat már magától feloldott, már nem releváns
+  const mutatFeloldottra = U.nyomok.some(m => {
+    if (m === n || !isClueUnlocked(m)) return false;
+    const mk = norm(clueKey(m));
+    return mk.length >= 3 && szoveg.includes(mk);
+  });
+  if (mutatFeloldottra) return false;
+
+  // 2. Ha önálló bizonyíték gyanúsítotthoz, megoldás, vagy még megoldatlan nyomot rejtő borítékot nyit, releváns marad
+  const gyanBizonyitek = (U.gyanusitottak || []).some(g =>
+    norm(g.toro) === nk ||
+    (Array.isArray(g.ellentmondas) && g.ellentmondas.some(e => norm(e) === nk)) ||
+    Object.keys(g.reakciok || {}).some(rk => norm(rk) === nk)
+  );
+  if (gyanBizonyitek || n.megoldas) return true;
+
+  if (n.boritek && Array.isArray(U.boritekok) && U.boritekok[n.boritek - 1]) {
+    const bSzoveg = norm((U.boritekok[n.boritek - 1].dokumentumok || []).map(d => d.szoveg).join(" "));
+    const vanUjABoritekban = U.nyomok.some(m => {
+      if (m === n || isClueUnlocked(m)) return false;
+      const mk = norm(clueKey(m));
+      return mk.length >= 3 && bSzoveg.includes(mk);
+    });
+    if (vanUjABoritekban) return true;
+  }
+
+  return false;
+}
+
 /* Globális eseménykezelők */
 ["pointerdown", "keydown"].forEach(t => addEventListener(t, feloldas, { passive: true }));
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
@@ -34,7 +73,7 @@ $("#app").addEventListener("click", e => {
     const talalt = allapot.ugy.nyomok.find(n => norm(clueKey(n)) == norm(p.dataset.p));
     if (talalt) felolvas(talalt.szoveg);
   }
-  if (e.target.closest("[data-hang]")) hangTeszt();
+  if (e.target.closest("[data-zene]")) zeneToggle();
   if (e.target.closest("[data-szerep]")) szerepek();
   if (e.target.closest("[data-lezar]")) eredmeny();
   if (e.target.closest("[data-o]") && allapot && allapot.ugy) { oraToggle(); tvRajz(); }

@@ -93,7 +93,7 @@ function tvRajz() {
   const as = U.svg ? { cim: U.svg_cim || "Helyszínrajz", svg: U.svg } : U.nyomok.find(n => n.svg && !isClueUnlocked(n)), ar = as && { tipus: "helyszin", kod: "alaprajz", cim: as.cim, svg: as.svg, szoveg: "" };
   const bo = Math.max(0, ...K.map(n => n.boritek || 0)), cel = A.celOver || (!kov ? "Vádemelés a telefonokon" : (K.filter(n => n.feladat).pop() || { feladat: U.kezdo_feladat || "Írjátok be az első kódot a telefonon." }).feladat), st = A.statOver || {}, G = U.gyanusitottak || [];
   const ido = K.filter(n => n.ido).map((n, i) => { const [h, mi] = n.ido.split(":").map(Number), p = Math.max(0, Math.min(100, ((h < 12 ? h + 24 : h) * 60 + mi - 1140) / 4.2)); return `<span class="pt" style="left:${p}%;top:${(i % 2) * 24}px">▼ ${esc(n.ido)} ${esc(n.hely || "")}</span>`; }).join("");
-  $("#app").innerHTML = `<div class="felso"><b>🕵️ PARANCSNOKI KÖZPONT</b><span>Szobakód: <b class="k">${A.kod}</b></span><span id="net">${esc(tvNet)}</span><button data-hang="1">🔊 Hang teszt</button><button data-o="1">${ora ? "⏸ Szünet" : "▶ Óra"}</button>${Object.keys(A.szav || {}).length ? `<button data-lezar="1">🗳️ Szavazás lezárása (${Object.keys(A.szav).length})</button>` : ""}${U.tema == "impostor" && !A.szerepek ? '<button data-szerep="1">🎭 Szerepek kiosztása</button>' : ""}<span class="ora" id="ora">${mmss(A.ido)}</span></div>
+  $("#app").innerHTML = `<div class="felso"><b>🕵️ PARANCSNOKI KÖZPONT</b><span>Szobakód: <b class="k">${A.kod}</b></span><span id="net">${esc(tvNet)}</span><button data-zene="1">${zeneKi ? "🔇 Zene: KI" : "🎵 Zene: BE"}</button><button data-o="1">${ora ? "⏸ Szünet" : "▶ Óra"}</button>${Object.keys(A.szav || {}).length ? `<button data-lezar="1">🗳️ Szavazás lezárása (${Object.keys(A.szav).length})</button>` : ""}${U.tema == "impostor" && !A.szerepek ? '<button data-szerep="1">🎭 Szerepek kiosztása</button>' : ""}<span class="ora" id="ora">${mmss(A.ido)}</span></div>
 <div class="ticker"><span>📻 ${esc(A.cimOver || U.cim)} • Cél: ${esc(cel)} • ${A.naplo.slice(-3).map(x => esc(x.sz)).join(" • ")}</span></div>
 <div class="idoszalag"><i>19:00</i><i>22:30</i><i>02:00</i>${ido}</div>
 <div class="kozpont"><aside><div class="irany"><h3>📋 Eligazítás</h3><p>${esc(U.leiras)}</p><p>🎯 <b>${esc(cel)}</b></p><p>Nyomok: <b>${K.length}/${U.nyomok.length}</b> • Nyitva: <b>${bo ? "BORÍTÉK #" + bo : "egyik sem"}</b></p></div><div class="log"><h3>📻 Rádióforgalmazás</h3><ul>${A.naplo.slice(-8).reverse().map(x => `<li><time>${esc(x.ido)}</time> ${esc(x.sz)}</li>`).join("")}</ul></div></aside>
@@ -101,6 +101,12 @@ function tvRajz() {
 <aside><h3>🗂️ Gyanúsított-akták</h3>${G.map(g => `<div class="akta${A.megtort[g.nev] ? " tort" : ""}"><b>${esc(g.nev)}</b><br>Alibi: ${esc(g.alibi || "—")}<br>Indíték: ${esc(g.inditek || "—")}<br>Poligráf: ${A.pol && A.pol[g.nev] ? A.pol[g.nev] + " BPM" : "—"}<br>${A.megtort[g.nev] ? "🔓 " + esc(A.megtort[g.nev]) : esc(st[g.nev] || "🔒 Még tagad")}</div>`).join("")}${A.suga ? `<div class="suga">💡 Súgó: ${esc(A.suga)}</div>` : ""}</aside></div>
 <div class="jatekosok">${Object.values(A.jatekosok).map(j => { const b = bubik[j.nev]; return `<div class="jatekos">${b && Date.now() - b.ts < 6000 ? `<div class="bubi">${esc(b.sz)}</div>` : ""}${avSvg(j.av)}<b>${esc(j.nev)}</b> ${j.pont} nyom</div>`; }).join("")}</div>`;
   vonalak();
+}
+
+function aktivNyomok(U) {
+  const hatra = (U.nyomok || []).map((n, idx) => ({ n, idx })).filter(({ n }) => !isClueUnlocked(n));
+  const rel = hatra.filter(({ n, idx }) => isClueRelevant(U, n, idx));
+  return rel.length ? rel : hatra;
 }
 
 function tippLista(U, n, idx) {
@@ -131,9 +137,9 @@ function tvUzenet(c, m) {
     if (kapcsolatok[m.nev] && kapcsolatok[m.nev] !== c) { try { kapcsolatok[m.nev].close(); } catch (e) {} }
     kapcsolatok[m.nev] = c; c.nev = m.nev;
     if (A.szerepek && !A.szerepek[m.nev]) A.szerepek[m.nev] = "tiszta";
-    const hatra = U.nyomok.filter(n => !isClueUnlocked(n));
-    const aktNyom = hatra[Math.min(A.tippCel || 0, Math.max(hatra.length - 1, 0))];
-    const kovKulcs = aktNyom ? clueKey(aktNyom) : null;
+    const hatra = aktivNyomok(U);
+    const akt = hatra[Math.min(A.tippCel || 0, Math.max(hatra.length - 1, 0))];
+    const kovKulcs = akt ? clueKey(akt.n) : null;
     c.send({ t: "ok", szint: (kovKulcs && A.tipp[kovKulcs]) || 0, max: 3, utolsoTipp: A.suga || "", szavazott: !!(A.szav && A.szav[m.nev]), tema: T, feloldott: A.feloldott.map(k => (ny(k) || {}).cim || k), gy: (U.gyanusitottak || []).map(g => ({ nev: g.nev, leiras: g.leiras })), ...kep() });
     if (A.szerepek && A.szerepek[m.nev]) c.send({ t: "szerep", szerep: A.szerepek[m.nev], cel: U.tegla_cel });
     if (T == "party" && U.mellekcelok) { A.cel = A.cel || {}; A.cel[m.nev] = A.cel[m.nev] || U.mellekcelok[Object.keys(A.cel).length % U.mellekcelok.length]; c.send({ t: "cel", szoveg: A.cel[m.nev] }); }
@@ -169,7 +175,7 @@ function tvUzenet(c, m) {
     if (ok && !A.megtort[g.nev]) { A.megtort[g.nev] = g.vallomas || "Megtört."; nap(`${g.nev} megtört!`); sav(`${g.nev} megtört: ${A.megtort[g.nev]}`, j.av); }
     jelzes(ok); buborek(j.nev, 3);
   } else if (m.t == "tipp") {
-    const hatra = U.nyomok.map((n, idx) => ({ n, idx })).filter(({ n }) => !isClueUnlocked(n));
+    const hatra = aktivNyomok(U);
     if (!hatra.length) {
       const z = "Minden nyomot feloldottatok! Menjetek a Vádemelés fülre.";
       A.suga = z; ment(); mind({ t: "tipp", szoveg: z, szint: 0, max: 3 }); return tvRajz();

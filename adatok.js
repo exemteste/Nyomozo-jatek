@@ -63,7 +63,9 @@ function leirKi(i) {
 }
 
 /* Hang, beszéd, hangulatzene és vizuális jelzések */
-let ac = null, amb = null;
+let ac = null, amb = null, aktTema = null;
+let zeneKi = (() => { try { return localStorage.getItem("krimi-zene") === "0"; } catch (e) { return false; } })();
+
 function sip(f, t, v) {
   try {
     ac = ac || new AudioContext(); ac.resume();
@@ -93,21 +95,53 @@ function feloldas() {
   try { ac = ac || new AudioContext(); ac.resume(); } catch (e) {}
   if (window.speechSynthesis) speechSynthesis.getVoices();
 }
-function hangTeszt() {
-  feloldas(); sip(660, .2); setTimeout(() => sip(990, .25), 220);
-  felolvas("Hangteszt. A nyomozói központ hangja működik.");
+function zeneToggle() {
+  zeneKi = !zeneKi;
+  try { localStorage.setItem("krimi-zene", zeneKi ? "0" : "1"); } catch (e) {}
+  if (zeneKi) ambientX(null);
+  else ambientX(aktTema || (typeof szuro != "undefined" && szuro != "mind" ? szuro : "noir"));
+  document.querySelectorAll("[data-zene]").forEach(b => b.textContent = zeneKi ? "🔇 Zene: KI" : "🎵 Zene: BE");
+  if (typeof tvRajz == "function" && typeof allapot != "undefined" && allapot && allapot.szerep == "tv") tvRajz();
 }
-function ambient(t) { try { ambientX(t); } catch (e) { console.error("Hangulatzene-hiba:", e); } }
+function ambient(t) {
+  if (t !== undefined) aktTema = t;
+  try { ambientX(zeneKi ? null : t); } catch (e) { console.error("Hangulatzene-hiba:", e); }
+}
 function ambientX(t) {
   if (amb) { amb.forEach(x => { try { x.stop ? x.stop() : clearInterval(x); } catch (e) {} }); amb = null; }
-  if (!t) return;
+  if (!t || zeneKi) return;
   try { ac = ac || new AudioContext(); ac.resume(); } catch (e) { return; }
   const g = ac.createGain(); g.gain.value = .04; g.connect(ac.destination); amb = [];
   const osc = (f, ty) => { const o = ac.createOscillator(); o.type = ty; o.frequency.value = f; o.connect(g); o.start(); amb.push(o); };
   const tik = (ms, fn) => amb.push(setInterval(fn, ms));
   if (t == "thriller") { osc(55, "sawtooth"); osc(58, "sine"); tik(1000, () => { sip(62, .15, .25); setTimeout(() => sip(62, .15, .25), 200); }); }
   else if (t == "impostor") { osc(82, "square"); tik(500, () => sip(180, .06, .08)); }
-  else if (t == "noir") { tik(70, () => sip(2500 + Math.random() * 3000, .01, .02)); tik(7000, () => [220, 277, 330].forEach(f => sip(f, 1.5, .05))); }
+  else if (t == "noir") {
+    const flt = ac.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = 520; flt.connect(ac.destination);
+    const akkordok = [
+      [146.83, 174.61, 220.00, 261.63, 329.63],
+      [130.81, 174.61, 220.00, 246.94, 329.63],
+      [130.81, 164.81, 196.00, 246.94, 293.66],
+      [110.00, 174.61, 196.00, 277.18, 329.63]
+    ];
+    let step = 0;
+    const pad = () => {
+      if (zeneKi || !amb) return;
+      const now = ac.currentTime, ak = akkordok[step++ % akkordok.length];
+      ak.forEach((f, idx) => {
+        const o = ac.createOscillator(), eg = ac.createGain();
+        o.type = idx == 0 ? "triangle" : "sine";
+        o.frequency.value = f;
+        eg.gain.setValueAtTime(0.0001, now);
+        eg.gain.linearRampToValueAtTime(idx == 0 ? 0.028 : 0.016, now + 0.8);
+        eg.gain.exponentialRampToValueAtTime(0.0001, now + 6.2);
+        o.connect(eg); eg.connect(flt);
+        o.start(now); o.stop(now + 6.3);
+      });
+    };
+    pad();
+    tik(6500, pad);
+  }
   else if (t == "party") tik(450, () => { sip(140, .1, .25); setTimeout(() => sip(620, .04, .08), 225); });
   else if (t == "festive") tik(3600, () => [784, 659, 523, 659].forEach((f, i) => setTimeout(() => sip(f, .4, .06), i * 380)));
 }
