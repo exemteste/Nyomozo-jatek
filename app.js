@@ -196,7 +196,7 @@ function mobilCsat(csendes) {
       const CAP = { szef: m.szef, uv: m.uv, rad: m.rad, rgb: m.rgb, rej: m.rej, uvId: m.uvId };
       if (m.t == "ok") { ok2 = true; ujraN = 0; document.body.dataset.tema = m.tema || "noir"; ho(); allapot.imp = m.tema == "impostor"; allapot.feloldott = m.feloldott; allapot.szavazott = !!m.szavazott; allapot.tippSzint = m.szint || 0; allapot.tippMax = m.max || 3; allapot.utolsoTipp = m.utolsoTipp || ""; gyan = m.gy || []; Object.assign(allapot, CAP); ment(); mobilRajz("Csatlakozva."); }
       if (m.t == "rossz") { jelzes(false); $("#uz").textContent = "❌ Hibás kód."; }
-      if (m.t == "jo") { allapot.tippSzint = 0; allapot.utolsoTipp = ""; if (!allapot.feloldott.includes(m.cim)) allapot.feloldott.push(m.cim); Object.assign(allapot, CAP); ment(); jelzes(true); mobilRajz("✅ Új nyom: " + m.cim); }
+      if (m.t == "jo") { allapot.tippSzint = 0; allapot.tippMax = 3; allapot.utolsoTipp = ""; if (!allapot.feloldott.includes(m.cim)) allapot.feloldott.push(m.cim); Object.assign(allapot, CAP); ment(); jelzes(true); mobilRajz("✅ Új nyom: " + m.cim); }
       if (m.t == "reakcio") $("#uz").textContent = "💬 " + m.szoveg;
       if (m.t == "tipp") { allapot.tippSzint = m.szint || 0; allapot.tippMax = m.max || 3; allapot.utolsoTipp = m.szoveg || ""; ment(); const u = $("#uz"), b = $("#tipp"), ts = $("#tippsz"); if (u) u.textContent = "💡 " + m.szoveg; if (ts) ts.textContent = m.szoveg ? "💡 " + m.szoveg : ""; if (b) b.textContent = "Tippet kérek (" + allapot.tippSzint + "/" + allapot.tippMax + ")"; }
       if (m.t == "uz") $("#uz").textContent = m.szoveg;
@@ -384,9 +384,9 @@ function tvUzenet(c, m) {
     if (kapcsolatok[m.nev] && kapcsolatok[m.nev] !== c) { try { kapcsolatok[m.nev].close(); } catch (e) {} }
     kapcsolatok[m.nev] = c; c.nev = m.nev;
     if (A.szerepek && !A.szerepek[m.nev]) A.szerepek[m.nev] = "tiszta";
-    const kovTippNyom = U.nyomok.find(n => !isClueUnlocked(n) && Array.isArray(n.tippek) && n.tippek.length > 0);
-    const kovKulcs = kovTippNyom ? (kovTippNyom.kod ?? kovTippNyom.id) : null;
-    c.send({ t: "ok", szint: (kovKulcs && A.tipp[kovKulcs]) || 0, max: (kovTippNyom && kovTippNyom.tippek.length) || 3, utolsoTipp: A.suga || "", szavazott: !!(A.szav && A.szav[m.nev]), tema: T, feloldott: A.feloldott.map(k => (ny(k) || {}).cim || k), gy: (U.gyanusitottak || []).map(g => ({ nev: g.nev, leiras: g.leiras })), ...kep() });
+    const kovNyom = U.nyomok.find(n => !isClueUnlocked(n));
+    const kovKulcs = kovNyom ? (kovNyom.kod ?? kovNyom.id) : null;
+    c.send({ t: "ok", szint: (kovKulcs && A.tipp[kovKulcs]) || 0, max: 3, utolsoTipp: A.suga || "", szavazott: !!(A.szav && A.szav[m.nev]), tema: T, feloldott: A.feloldott.map(k => (ny(k) || {}).cim || k), gy: (U.gyanusitottak || []).map(g => ({ nev: g.nev, leiras: g.leiras })), ...kep() });
     if (A.szerepek && A.szerepek[m.nev]) c.send({ t: "szerep", szerep: A.szerepek[m.nev], cel: U.tegla_cel });
     if (T == "party" && U.mellekcelok) { A.cel = A.cel || {}; A.cel[m.nev] = A.cel[m.nev] || U.mellekcelok[Object.keys(A.cel).length % U.mellekcelok.length]; c.send({ t: "cel", szoveg: A.cel[m.nev] }); }
     mind({ t: "n", nevek: Object.keys(A.jatekosok), avs: Object.values(A.jatekosok).map(x => x.av) });
@@ -421,16 +421,16 @@ function tvUzenet(c, m) {
     if (ok && !A.megtort[g.nev]) { A.megtort[g.nev] = g.vallomas || "Megtört."; nap(`${g.nev} megtört!`); sav(`${g.nev} megtört: ${A.megtort[g.nev]}`, j.av); }
     jelzes(ok); buborek(j.nev, 3);
   } else if (m.t == "tipp") {
-    const n = U.nyomok.find(n => !isClueUnlocked(n) && Array.isArray(n.tippek) && n.tippek.length > 0);
-    if (!n) {
-      const z = U.nyomok.every(isClueUnlocked) ? "Minden nyomot feloldottatok! Menjetek a Vádemelés fülre." : "Nincs több elérhető tipp.";
+    const idx = U.nyomok.findIndex(n => !isClueUnlocked(n));
+    if (idx < 0) {
+      const z = "Minden nyomot feloldottatok! Menjetek a Vádemelés fülre.";
       A.suga = z; ment(); c.send({ t: "tipp", szoveg: z, szint: 0, max: 3 }); return tvRajz();
     }
-    const kulcs = n.kod ?? n.id, maxTipp = n.tippek.length;
-    const s = A.tipp[kulcs] = Math.min((A.tipp[kulcs] || 0) + 1, maxTipp);
-    let t = `${s}/${maxTipp}: ${n.tippek[s - 1] || "Nincs több tipp."}`;
-    if (A.eltert) { t = `${s}/${maxTipp}: ${U.hamis_tipp || "A megoldás egészen máshol van, hagyjátok a nyomokat."}`; A.eltert = false; }
-    A.suga = t; ment(); mind({ t: "tipp", szoveg: t, szint: s, max: maxTipp }); sav(`${j.nev} tippet kért (${s}/${maxTipp})`, j.av); tvRajz();
+    const n = U.nyomok[idx], lista = tippLista(U, n, idx), kulcs = n.kod ?? n.id ?? ("idx_" + idx);
+    const s = A.tipp[kulcs] = Math.min((A.tipp[kulcs] || 0) + 1, 3);
+    let t = `${s}/3: ${lista[s - 1]}`;
+    if (A.eltert) { t = `${s}/3: ${U.hamis_tipp || "A megoldás egészen máshol van, hagyjátok a nyomokat."}`; A.eltert = false; }
+    A.suga = t; ment(); mind({ t: "tipp", szoveg: t, szint: s, max: 3 }); sav(`${j.nev} tippet kért (${s}/3)`, j.av); tvRajz();
   } else if (m.t == "vad") {
     A.szav[c.nev] = m; ment(); sav(`${j.nev} leadta a szavazatát.`, j.av);
     const be = Object.keys(A.jatekosok).filter(n => kapcsolatok[n] && kapcsolatok[n].open); if (kepernyo == "tabla" && be.every(n => A.szav[n])) eredmeny();
@@ -518,7 +518,11 @@ function mobilKlikk(e) {
   if (e.target.closest("#fej")) { const t = Date.now(); fejT = fejT.filter(x => t - x < 900).concat(t); if (fejT.length >= 3) { fejT = []; if (allapot.rol == "tegla") { allapot.pult = !allapot.pult; mobilRajz(); } } return; }
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   navigator.vibrate && navigator.vibrate(30); b.classList.add("pulz"); setTimeout(() => b.classList.remove("pulz"), 400);
-  const kuld = m => szerver && szerver.open ? szerver.send(m) : $("#uz").textContent = "Nincs kapcsolat a TV-vel.";
+  const kuld = m => {
+    if (szerver && szerver.open) return szerver.send(m);
+    $("#uz").textContent = "🔄 Kapcsolat megszakadt, újracsatlakozás…";
+    mobilCsat(true);
+  };
   if (b.id == "ujbe") return mobilCsat();
   if (b.id == "vissza") return menu();
   if (d.f != null) { ful = +d.f; mobilRajz(); }
@@ -619,12 +623,31 @@ setInterval(() => {
 addEventListener("unhandledrejection", e => console.error("Kezeletlen Promise-hiba:", e.reason));
 addEventListener("error", e => console.error("Futásidejű hiba:", e.message, (e.filename || "") + ":" + (e.lineno || "")));
 
-/* Segédfüggvények: nyom feloldottsága, UV-kép */
+/* Segédfüggvények: nyom feloldottsága, 3 lépcsős súgó, UV-kép */
 let uvKep = null;
 function isClueUnlocked(n) {
   const k = n && (n.kod ?? n.id); if (k == null || !allapot) return false;
   const nk = norm(k);
   return (allapot.feloldott || []).some(x => x != null && norm(typeof x == "object" ? (x.kod ?? x.id) : x) == nk);
+}
+function tippLista(U, n, idx) {
+  const nyers = Array.isArray(n.tippek) ? n.tippek : [n.tippek, n.tipp, n.sugo].filter(x => typeof x == "string" && x.trim());
+  const l = nyers.map(x => String(x || "").trim()).filter(Boolean).slice(0, 3);
+  const kod = String(n.kod ?? n.id ?? "").trim();
+  const cim = String(n.cim || "a következő nyom").trim();
+  if (l.length < 1) {
+    if (Array.isArray(U.tippek) && U.tippek[idx]) l.push(String(U.tippek[idx]).trim());
+    else if (n.boritek) l.push(`Nézzétek át alaposan a(z) ${n.boritek}. boríték iratait!`);
+    else if (n.hely) l.push(`Vizsgáljátok meg a(z) ${n.hely} helyszínhez kapcsolódó adatokat!`);
+    else l.push("Nézzétek át az eddig feloldott nyomokat és a nyitott borítékok iratait!");
+  }
+  if (l.length < 2) {
+    l.push(`A keresett nyom címe: „${cim}”${n.feladat ? " — " + n.feladat : "."}`);
+  }
+  if (l.length < 3) {
+    l.push(kod ? `A következő nyomkód: ${kod}` : "Ellenőrizzétek a gyanúsítottak vallomásait és a tábla nyomait!");
+  }
+  return l;
 }
 
 menu();
